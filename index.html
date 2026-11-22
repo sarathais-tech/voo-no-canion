@@ -82,7 +82,7 @@
     player = { x: 160, y: 148 };
     shots = []; drones = [];
     elapsed = hits = fired = spawn = 0;
-    armor = 5;
+    armor = 3;
   }
   reset();
   canvas.tabIndex = -1;
@@ -200,9 +200,18 @@
     for (const drone of drones) {
       drone.y += 36 * dt;
       drone.x += clamp(channel(48) - drone.x, -50, 50) * dt;
-      if (!drone.dead && drone.y >= 63) { drone.dead = true; armor--; }
+
+      const bateuNoAviao =
+        Math.abs(drone.x - player.x) < 15 &&
+        Math.abs(drone.y - player.y) < 12;
+
+      if (!drone.dead && bateuNoAviao) {
+        drone.dead = true;
+        armor--;
+      }
     }
-    drones = drones.filter(drone => !drone.dead);
+
+    drones = drones.filter(drone => !drone.dead && drone.y < canvas.height + 12);
     if (armor <= 0 || elapsed >= 45) phase = 'done';
   }
 
@@ -230,18 +239,17 @@
       rect('#075864', x - 67, y, 134, 2);
       if ((y + Math.floor(elapsed * 45)) % 20 < 3) rect('#167987', x + Math.sin(y) * 44, y, 11, 1);
     }
-    plane(channel(65), 65, '#e49735', '#ffe299');
     plane(player.x, player.y, '#dbf9f3', '#29d9e4');
     rect('#51f1db', player.x - 1, player.y + 10, 2, 2 + Math.floor(now / 90) % 4);
     for (const shot of shots) rect('#6effeb', shot.x - 1, shot.y, 2, 5);
     for (const drone of drones) plane(drone.x, drone.y, '#bd3d70', '#ff9fbc');
     rect('#25172e', 0, 0, 320, 14);
-    label('ESCOLTA ' + Math.max(0, armor) + '/5', 7, 10);
+    label('VIDAS ' + Math.max(0, armor) + '/3', 7, 10);
     label(String(Math.max(0, Math.ceil(45 - elapsed))).padStart(2, '0') + ' s', 145, 10);
-    label('ACERTOS ' + hits, 252, 10, '#6effeb');
+    label('PONTOS ' + hits * 100, 243, 10, '#6effeb');
     if (phase !== 'playing') {
       rect('#25172e', 57, 78, 206, 42);
-      label(phase === 'ready' ? 'Proteja o avião de resgate' : armor > 0 ? 'Escolta concluída' : 'Escolta interrompida', 69, 93, '#6effeb');
+      label(phase === 'ready' ? 'Desvie e derrube os drones' : armor > 0 ? 'Tempo esgotado' : 'Fim de jogo', 69, 93, '#6effeb');
       label(phase === 'ready' ? 'Clique em Jogar para começar' : hits + ' acertos em ' + fired + ' disparos', 69, 109);
     }
   }

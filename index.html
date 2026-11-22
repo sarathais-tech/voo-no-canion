@@ -4,194 +4,263 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Voo no Cânion</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#201326;color:#ffdfae;font:16px monospace}main{max-width:920px;margin:5vh auto;padding:0 16px}h1{font-size:clamp(22px,5vw,42px);margin:0 0 16px;color:#5ef5df;text-transform:uppercase}canvas{display:block;width:100%;image-rendering:pixelated;border:3px solid #9c5149}section{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}button{background:#342340;color:#fff0cf;border:2px solid #c28466;padding:10px;font:inherit;cursor:pointer}button:disabled{opacity:.5}p{line-height:1.5}
+  * {
+    box-sizing: border-box
+  }
+
+  body {
+    margin: 0;
+    background: #201326;
+    color: #ffdfae;
+    font: 16px monospace
+  }
+
+  main {
+    max-width: 920px;
+    margin: 5vh auto;
+    padding: 0 16px
+  }
+
+  h1 {
+    font-size: clamp(22px, 5vw, 42px);
+    margin: 0 0 16px;
+    color: #5ef5df;
+    text-transform: uppercase
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+    border: 3px solid #9c5149
+  }
+
+  section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 16px 0
+  }
+
+  button {
+    background: #342340;
+    color: #fff0cf;
+    border: 2px solid #c28466;
+    padding: 10px;
+    font: inherit;
+    cursor: pointer
+  }
+
+  button:disabled {
+    opacity: .5
+  }
+
+  p {
+    line-height: 1.5
+  }
 </style>
 <main>
-<h1>Voo no Cânion</h1>
-<canvas width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
-<section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button id="start">Jogar / Reiniciar</button></section>
-<p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
-<p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
+  <h1>Voo no Cânion</h1>
+  <canvas width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
+  <section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button
+      id="start">Jogar / Reiniciar</button></section>
+  <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
+  <p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
 </main>
 <script>
-const canvas = document.querySelector('canvas');
-const ctx = canvas.getContext('2d');
-const usb = document.querySelector('#usb');
-const zero = document.querySelector('#zero');
-const status = document.querySelector('#status');
-const keys = new Set();
-let port, writer, timer, sample, center, lastSample = 0;
-let player, shots, drones, elapsed, hits, fired, spawn, armor, phase = 'ready';
-let lastFrame = performance.now();
+  const canvas = document.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const usb = document.querySelector('#usb');
+  const zero = document.querySelector('#zero');
+  const status = document.querySelector('#status');
+  const keys = new Set();
+  let port, writer, timer, sample, center, lastSample = 0;
+  let player, shots, drones, elapsed, hits, fired, spawn, armor, phase = 'ready';
+  let lastFrame = performance.now();
 
-function reset() {
-  player = {x:160,y:148};
-  shots = []; drones = [];
-  elapsed = hits = fired = spawn = 0;
-  armor = 5;
-}
-reset();
-document.querySelector('#start').onclick = () => { reset(); phase = 'playing'; };
-
-function shoot() {
-  if (phase !== 'playing') return;
-  shots.push({x:player.x,y:player.y-10});
-  fired++;
-}
-
-addEventListener('keydown', event => {
-  if (event.target instanceof HTMLButtonElement && event.code === 'Space') return;
-  if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(event.code)) return;
-  event.preventDefault();
-  keys.add(event.code);
-  if (event.code === 'Space' && !event.repeat) shoot();
-});
-addEventListener('keyup', event => keys.delete(event.code));
-addEventListener('blur', () => keys.clear());
-
-function receive(line) {
-  if (line.trim() === 'DISPARO') shoot();
-  const axes = line.match(/X:\s*(-?[\d.]+)\s+Y:\s*(-?[\d.]+)/);
-  if (!axes) return;
-  sample = {x:Number(axes[1]),y:Number(axes[2])};
-  lastSample = performance.now();
-  if (!center) {
-    center = sample;
-    zero.disabled = false;
-    status.textContent = 'Controle conectado · Centro registrado';
+  function reset() {
+    player = { x: 160, y: 148 };
+    shots = []; drones = [];
+    elapsed = hits = fired = spawn = 0;
+    armor = 3;
   }
-}
+  reset();
+  canvas.tabIndex = -1;
 
-zero.onclick = () => {
-  if (sample && performance.now() - lastSample < 500) {
-    center = sample;
-    status.textContent = 'Centro recalibrado';
-  }
-};
+  document.querySelector('#start').onclick = () => {
+    reset();
+    phase = 'playing';
+    canvas.focus();
+  };
 
-usb.onclick = async () => {
-  if (!navigator.serial) {
-    status.textContent = 'Abra o arquivo baixado diretamente no Chrome ou Edge.';
-    return;
+  function shoot() {
+    if (phase !== 'playing') return;
+    shots.push({ x: player.x, y: player.y - 10 });
+    fired++;
   }
-  usb.disabled = true;
-  let reader;
-  try {
-    port = await navigator.serial.requestPort();
-    await port.open({baudRate:115200});
-    writer = port.writable.getWriter();
-    reader = port.readable.getReader();
-    status.textContent = 'USB aberta · Aguardando o MPU-6050…';
-    let pending = false;
-    timer = setInterval(async () => {
-      if (pending) return;
-      pending = true;
-      try { await writer.write(Uint8Array.of(109)); }
-      catch { await reader.cancel().catch(() => {}); }
-      finally { pending = false; }
-    }, 50);
-    const decoder = new TextDecoder();
-    let buffer = '';
-    while (true) {
-      const {value,done} = await reader.read();
-      if (done) break;
-      const lines = (buffer + decoder.decode(value,{stream:true})).split('\n');
-      buffer = lines.pop().slice(-256);
-      lines.forEach(receive);
+
+  addEventListener('keydown', event => {
+    if (event.target instanceof HTMLButtonElement && event.code === 'Space') return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(event.code)) return;
+    event.preventDefault();
+    keys.add(event.code);
+    if (event.code === 'Space' && !event.repeat) shoot();
+  });
+  addEventListener('keyup', event => keys.delete(event.code));
+  addEventListener('blur', () => keys.clear());
+
+  function receive(line) {
+    if (line.trim() === 'DISPARO') shoot();
+    const axes = line.match(/X:\s*(-?[\d.]+)\s+Y:\s*(-?[\d.]+)/);
+    if (!axes) return;
+    sample = { x: Number(axes[1]), y: Number(axes[2]) };
+    lastSample = performance.now();
+    if (!center) {
+      center = sample;
+      zero.disabled = false;
+      status.textContent = 'Controle conectado · Centro registrado';
     }
-    status.textContent = 'Controle desconectado · Teclado disponível';
-  } catch (error) {
-    status.textContent = error.name === 'NotFoundError'
-      ? 'Nenhuma porta selecionada.'
-      : 'USB indisponível. Feche o Monitor Serial e tente novamente.';
-  } finally {
-    clearInterval(timer);
-    reader?.releaseLock();
-    writer?.releaseLock();
-    if (port) await port.close().catch(() => {});
-    port = writer = sample = center = undefined;
-    zero.disabled = true;
-    usb.disabled = false;
   }
-};
 
-const clamp = (value,min,max) => Math.min(max,Math.max(min,value));
-const axis = value => Math.sign(value) * clamp((Math.abs(value)-0.55)/3.8,0,1);
-const channel = y => 160 + Math.sin(y/28 + elapsed*1.6)*22;
+  zero.onclick = () => {
+    if (sample && performance.now() - lastSample < 500) {
+      center = sample;
+      status.textContent = 'Centro recalibrado';
+    }
+  };
 
-function update(dt, now) {
-  elapsed += dt;
-  const fresh = center && now-lastSample < 500;
-  const dx = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
-  const dy = Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
-  player.x = clamp(player.x + 105*dt*(dx || (fresh ? axis(sample.y-center.y) : 0)),10,310);
-  player.y = clamp(player.y + 88*dt*(dy || (fresh ? axis(sample.x-center.x) : 0)),78,170);
-  spawn -= dt;
-  if (spawn <= 0) {
-    drones.push({x:160+(Math.random()-.5)*124,y:18});
-    spawn = 1.05;
-  }
-  for (const shot of shots) {
-    shot.y -= 155*dt;
-    const hit = drones.find(drone => !drone.dead && Math.abs(drone.x-shot.x)<9 && Math.abs(drone.y-shot.y)<8);
-    if (hit) { hit.dead = shot.dead = true; hits++; }
-  }
-  shots = shots.filter(shot => !shot.dead && shot.y>14);
-  for (const drone of drones) {
-    drone.y += 36*dt;
-    drone.x += clamp(channel(48)-drone.x,-50,50)*dt;
-    if (!drone.dead && drone.y >= 63) { drone.dead = true; armor--; }
-  }
-  drones = drones.filter(drone => !drone.dead);
-  if (armor<=0 || elapsed>=45) phase = 'done';
-}
+  usb.onclick = async () => {
+    if (!navigator.serial) {
+      status.textContent = 'Abra o arquivo baixado diretamente no Chrome ou Edge.';
+      return;
+    }
+    usb.disabled = true;
+    let reader;
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+      writer = port.writable.getWriter();
+      reader = port.readable.getReader();
+      status.textContent = 'USB aberta · Aguardando o MPU-6050…';
+      let pending = false;
+      timer = setInterval(async () => {
+        if (pending) return;
+        pending = true;
+        try { await writer.write(Uint8Array.of(109)); }
+        catch { await reader.cancel().catch(() => { }); }
+        finally { pending = false; }
+      }, 50);
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const lines = (buffer + decoder.decode(value, { stream: true })).split('\n');
+        buffer = lines.pop().slice(-256);
+        lines.forEach(receive);
+      }
+      status.textContent = 'Controle desconectado · Teclado disponível';
+    } catch (error) {
+      status.textContent = error.name === 'NotFoundError'
+        ? 'Nenhuma porta selecionada.'
+        : 'USB indisponível. Feche o Monitor Serial e tente novamente.';
+    } finally {
+      clearInterval(timer);
+      reader?.releaseLock();
+      writer?.releaseLock();
+      if (port) await port.close().catch(() => { });
+      port = writer = sample = center = undefined;
+      zero.disabled = true;
+      usb.disabled = false;
+    }
+  };
 
-function rect(color,x,y,w,h) {
-  ctx.fillStyle=color;
-  ctx.fillRect(Math.round(x),Math.round(y),w,h);
-}
-function plane(x,y,color,light) {
-  rect('#24162e',x-10,y-2,20,7);
-  rect(color,x-9,y-1,18,4);
-  rect(color,x-3,y-8,6,17);
-  rect(light,x-1,y-9,2,13);
-  rect(light,x-5,y+6,10,2);
-}
-function label(value,x,y,color='#fff0cf') {
-  ctx.font='8px monospace'; ctx.fillStyle=color; ctx.fillText(value,x,y);
-}
-function draw(now) {
-  for (let y=14;y<180;y+=2) {
-    const x = channel(y);
-    rect('#773849',0,y,320,2);
-    rect('#c86049',x-115,y,230,2);
-    rect('#f69860',x-92,y,184,2);
-    rect('#ffc487',x-78,y,156,2);
-    rect('#075864',x-67,y,134,2);
-    if ((y+Math.floor(elapsed*45))%20<3) rect('#167987',x+Math.sin(y)*44,y,11,1);
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const axis = value => Math.sign(value) * clamp((Math.abs(value) - 0.55) / 3.8, 0, 1);
+  const channel = y => 160 + Math.sin(y / 28 + elapsed * 1.6) * 22;
+
+  function update(dt, now) {
+    elapsed += dt;
+    const fresh = center && now - lastSample < 500;
+    const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
+    const dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
+    player.x = clamp(player.x + 105 * dt * (dx || (fresh ? axis(sample.y - center.y) : 0)), 10, 310);
+    player.y = clamp(player.y + 88 * dt * (dy || (fresh ? axis(sample.x - center.x) : 0)), 78, 170);
+    spawn -= dt;
+    if (spawn <= 0) {
+      drones.push({ x: 160 + (Math.random() - .5) * 124, y: 18 });
+      spawn = 1.05;
+    }
+    for (const shot of shots) {
+      shot.y -= 155 * dt;
+      const hit = drones.find(drone => !drone.dead && Math.abs(drone.x - shot.x) < 9 && Math.abs(drone.y - shot.y) < 8);
+      if (hit) { hit.dead = shot.dead = true; hits++; }
+    }
+    shots = shots.filter(shot => !shot.dead && shot.y > 14);
+    for (const drone of drones) {
+      drone.y += 36 * dt;
+      drone.x += clamp(channel(48) - drone.x, -50, 50) * dt;
+
+      const bateuNoAviao =
+        Math.abs(drone.x - player.x) < 15 &&
+        Math.abs(drone.y - player.y) < 12;
+
+      if (!drone.dead && bateuNoAviao) {
+        drone.dead = true;
+        armor--;
+      }
+    }
+
+    drones = drones.filter(drone => !drone.dead && drone.y < canvas.height + 12);
+    if (armor <= 0 || elapsed >= 45) phase = 'done';
   }
-  plane(channel(65),65,'#e49735','#ffe299');
-  plane(player.x,player.y,'#dbf9f3','#29d9e4');
-  rect('#51f1db',player.x-1,player.y+10,2,2+Math.floor(now/90)%4);
-  for (const shot of shots) rect('#6effeb',shot.x-1,shot.y,2,5);
-  for (const drone of drones) plane(drone.x,drone.y,'#bd3d70','#ff9fbc');
-  rect('#25172e',0,0,320,14);
-  label('ESCOLTA '+Math.max(0,armor)+'/5',7,10);
-  label(String(Math.max(0,Math.ceil(45-elapsed))).padStart(2,'0')+' s',145,10);
-  label('ACERTOS '+hits,252,10,'#6effeb');
-  if (phase !== 'playing') {
-    rect('#25172e',57,78,206,42);
-    label(phase==='ready'?'Proteja o avião de resgate':armor>0?'Escolta concluída':'Escolta interrompida',69,93,'#6effeb');
-    label(phase==='ready'?'Clique em Jogar para começar':hits+' acertos em '+fired+' disparos',69,109);
+
+  function rect(color, x, y, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
   }
-}
-function frame(now) {
-  const dt = Math.min(.035,(now-lastFrame)/1000);
-  lastFrame = now;
-  if (phase==='playing') update(dt,now);
-  draw(now);
+  function plane(x, y, color, light) {
+    rect('#24162e', x - 10, y - 2, 20, 7);
+    rect(color, x - 9, y - 1, 18, 4);
+    rect(color, x - 3, y - 8, 6, 17);
+    rect(light, x - 1, y - 9, 2, 13);
+    rect(light, x - 5, y + 6, 10, 2);
+  }
+  function label(value, x, y, color = '#fff0cf') {
+    ctx.font = '8px monospace'; ctx.fillStyle = color; ctx.fillText(value, x, y);
+  }
+  function draw(now) {
+    for (let y = 14; y < 180; y += 2) {
+      const x = channel(y);
+      rect('#773849', 0, y, 320, 2);
+      rect('#c86049', x - 115, y, 230, 2);
+      rect('#f69860', x - 92, y, 184, 2);
+      rect('#ffc487', x - 78, y, 156, 2);
+      rect('#075864', x - 67, y, 134, 2);
+      if ((y + Math.floor(elapsed * 45)) % 20 < 3) rect('#167987', x + Math.sin(y) * 44, y, 11, 1);
+    }
+    plane(player.x, player.y, '#dbf9f3', '#29d9e4');
+    rect('#51f1db', player.x - 1, player.y + 10, 2, 2 + Math.floor(now / 90) % 4);
+    for (const shot of shots) rect('#6effeb', shot.x - 1, shot.y, 2, 5);
+    for (const drone of drones) plane(drone.x, drone.y, '#bd3d70', '#ff9fbc');
+    rect('#25172e', 0, 0, 320, 14);
+    label('VIDAS ' + Math.max(0, armor) + '/3', 7, 10);
+    label(String(Math.max(0, Math.ceil(45 - elapsed))).padStart(2, '0') + ' s', 145, 10);
+    label('PONTOS ' + hits * 100, 243, 10, '#6effeb');
+    if (phase !== 'playing') {
+      rect('#25172e', 57, 78, 206, 42);
+      label(phase === 'ready' ? 'Desvie e derrube os drones' : armor > 0 ? 'Tempo esgotado' : 'Fim de jogo', 69, 93, '#6effeb');
+      label(phase === 'ready' ? 'Clique em Jogar para começar' : hits + ' acertos em ' + fired + ' disparos', 69, 109);
+    }
+  }
+  function frame(now) {
+    const dt = Math.min(.035, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (phase === 'playing') update(dt, now);
+    draw(now);
+    requestAnimationFrame(frame);
+  }
   requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
 </script>
+
 </html>

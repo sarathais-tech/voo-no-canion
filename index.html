@@ -252,16 +252,36 @@
   function label(value, x, y, color = '#fff0cf') {
     ctx.font = '8px monospace'; ctx.fillStyle = color; ctx.fillText(value, x, y);
   }
-  function draw(now) {
-    for (let y = 14; y < 180; y += 2) {
-      const x = channel(y);
-      rect('#773849', 0, y, 320, 2);
-      rect('#c86049', x - 115, y, 230, 2);
-      rect('#f69860', x - 92, y, 184, 2);
-      rect('#ffc487', x - 78, y, 156, 2);
-      rect('#075864', x - 67, y, 134, 2);
-      if ((y + Math.floor(elapsed * 45)) % 20 < 3) rect('#167987', x + Math.sin(y) * 44, y, 11, 1);
+  const fundoCanion = new Image();
+  fundoCanion.src = './canion.png';
+
+  function desenharCanion() {
+    const { width, height } = canvas;
+
+    if (!fundoCanion.naturalWidth) {
+      rect('#075864', 0, 0, width, height);
+      return;
     }
+
+    const deslocamento = Math.floor(elapsed * 28);
+    const trecho = Math.floor(deslocamento / height);
+    const topo = deslocamento % height;
+
+    ctx.imageSmoothingEnabled = false;
+
+    for (let i = 0; i < 2; i++) {
+      const y = topo - i * height;
+      const invertido = (trecho + i) % 2 !== 0;
+
+      ctx.save();
+      ctx.translate(0, invertido ? y + height : y);
+      if (invertido) ctx.scale(1, -1);
+      ctx.drawImage(fundoCanion, 0, 0, width, height);
+      ctx.restore();
+    }
+  }
+  function draw(now) {
+    desenharCanion();
     if (modo === 'escolta') {
       plane(channel(alturaResgate), alturaResgate, '#e49735', '#ffe299');
     }

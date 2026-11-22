@@ -10,3 +10,11 @@ Abra o repositório no VS Code, crie uma branch para sua tarefa e abra um pull r
 **Entrega:** prévia HTML e CSS que abrem no navegador, com os IDs acordados. Issue #1.
 
 Se usar IA, forneça este guia e peça ajuda apenas com esta entrega. Revise as mudanças e execute o teste antes de abrir o PR.
+
+## Arquivos e integração
+
+Entregue `dashboard.html` como prévia e `dashboard.css` com seletores limitados à seção do painel. Na versão integrada, Sara inclui a seção no `index.html`. Defina os IDs antes de começar o gráfico. Identifique as unidades junto dos valores. Preveja os estados “Aguardando leituras”, “Dados simulados” e “Sem leituras do sensor”. A ausência de distância aparece como “Sem leitura”, separada de “Fora da base”.
+
+## Teste de aceitação
+
+Abra a prévia no navegador. Confira os valores de exemplo X = 0,37, Y = −0,13 e Z = 8,08 m/s², além de um exemplo de 18 cm. Confira a leitura em uma janela estreita e ao lado do jogo. Passe à pessoa do gráfico a lista final dos IDs e inclua uma captura no PR.

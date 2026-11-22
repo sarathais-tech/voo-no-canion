@@ -10,3 +10,15 @@ Abra o repositório no VS Code, crie uma branch para sua tarefa e abra um pull r
 **Entrega:** registro reproduzível e roteiro curto para apresentar. Issue #3.
 
 Se usar IA, forneça este guia e peça ajuda apenas com esta entrega. Revise as mudanças e execute o teste antes de abrir o PR.
+
+## Primeiros cenários
+
+| Cenário | Ação | Resultado esperado |
+|---|---|---|
+| Teclado | Inicie a partida e use as setas | O avião responde nas direções acionadas |
+| Disparo | Durante a partida, aperte espaço uma vez | Um disparo aparece |
+| Reinício | Dispare e clique em Jogar / Reiniciar | A partida e os contadores reiniciam |
+| Distância ausente | Envie uma amostra com distanciaCm igual a null | O painel mostra “Sem leitura” |
+| Sessão com hardware | Conecte, calibre, incline e aperte o botão | O painel e o jogo reagem ao controle |
+
+Registre também a versão testada, o navegador e a origem das leituras. Use “Passou”, “Falhou” ou “Pendente” em cada caso. Anexe ao PR evidências do que executou. Para uma falha, inclua os passos para reproduzir e a diferença entre o esperado e o observado.

@@ -62,6 +62,11 @@
 <main>
   <h1>Voo no Cânion</h1>
   <canvas width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
+  <label for="modo">Modo</label>
+  <select id="modo">
+    <option value="escolta">Escolta</option>
+    <option value="arcade">Arcade</option>
+  </select>
   <section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button
       id="start">Jogar / Reiniciar</button></section>
   <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
@@ -78,16 +83,22 @@
   let player, shots, drones, elapsed, hits, fired, spawn, armor, phase = 'ready';
   let lastFrame = performance.now();
 
+  let modo = 'escolta';
+  let vidasResgate = 3;
+  const alturaResgate = 65;
+
   function reset() {
     player = { x: 160, y: 148 };
     shots = []; drones = [];
     elapsed = hits = fired = spawn = 0;
     armor = 3;
+    vidasResgate = 3;
   }
   reset();
   canvas.tabIndex = -1;
 
   document.querySelector('#start').onclick = () => {
+    modo = document.querySelector('#modo').value;
     reset();
     phase = 'playing';
     canvas.focus();
@@ -201,6 +212,16 @@
       drone.y += 36 * dt;
       drone.x += clamp(channel(48) - drone.x, -50, 50) * dt;
 
+      const bateuNoResgate =
+        modo === 'escolta' &&
+        Math.abs(drone.x - channel(alturaResgate)) < 15 &&
+        Math.abs(drone.y - alturaResgate) < 10;
+
+      if (!drone.dead && bateuNoResgate) {
+        drone.dead = true;
+        vidasResgate--;
+      }
+
       const bateuNoAviao =
         Math.abs(drone.x - player.x) < 15 &&
         Math.abs(drone.y - player.y) < 12;
@@ -212,7 +233,9 @@
     }
 
     drones = drones.filter(drone => !drone.dead && drone.y < canvas.height + 12);
-    if (armor <= 0 || elapsed >= 45) phase = 'done';
+    if (armor <= 0 || vidasResgate <= 0 || elapsed >= 45) {
+      phase = 'done';
+    }
   }
 
   function rect(color, x, y, w, h) {
@@ -239,17 +262,40 @@
       rect('#075864', x - 67, y, 134, 2);
       if ((y + Math.floor(elapsed * 45)) % 20 < 3) rect('#167987', x + Math.sin(y) * 44, y, 11, 1);
     }
+    if (modo === 'escolta') {
+      plane(channel(alturaResgate), alturaResgate, '#e49735', '#ffe299');
+    }
     plane(player.x, player.y, '#dbf9f3', '#29d9e4');
     rect('#51f1db', player.x - 1, player.y + 10, 2, 2 + Math.floor(now / 90) % 4);
     for (const shot of shots) rect('#6effeb', shot.x - 1, shot.y, 2, 5);
     for (const drone of drones) plane(drone.x, drone.y, '#bd3d70', '#ff9fbc');
     rect('#25172e', 0, 0, 320, 14);
-    label('VIDAS ' + Math.max(0, armor) + '/3', 7, 10);
+
+    const vidasJogador = 'VIDAS ' + Math.max(0, armor) + '/3';
+
+    label(
+      modo === 'escolta'
+        ? vidasJogador + '  RESGATE ' + Math.max(0, vidasResgate) + '/3'
+        : vidasJogador,
+      7, 10
+    );
     label(String(Math.max(0, Math.ceil(45 - elapsed))).padStart(2, '0') + ' s', 145, 10);
     label('PONTOS ' + hits * 100, 243, 10, '#6effeb');
     if (phase !== 'playing') {
       rect('#25172e', 57, 78, 206, 42);
-      label(phase === 'ready' ? 'Desvie e derrube os drones' : armor > 0 ? 'Tempo esgotado' : 'Fim de jogo', 69, 93, '#6effeb');
+      const objetivo = modo === 'escolta'
+        ? 'Proteja o avião de resgate'
+        : 'Desvie e derrube os drones';
+
+      const resultado = armor <= 0
+        ? 'Fim de jogo'
+        : vidasResgate <= 0
+          ? 'Resgate perdido'
+          : modo === 'escolta'
+            ? 'Escolta concluída'
+            : 'Tempo esgotado';
+
+      label(phase === 'ready' ? objetivo : resultado, 69, 93, '#6effeb');
       label(phase === 'ready' ? 'Clique em Jogar para começar' : hits + ' acertos em ' + fired + ' disparos', 69, 109);
     }
   }

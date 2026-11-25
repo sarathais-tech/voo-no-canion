@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard de sensores · Voo no Cânion</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <style>
+    /* Estilo apenas da prévia. Na integração, a seção #dashboard
+       entra no index.html e estas regras não são necessárias. */
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #150d1a;
+      font: 16px monospace;
+      color: #ffdfae;
+    }
+  </style>
+</head>
+
+<body>
+    <!-- Seção do painel. Esta é a parte que a Sara inclui no index.html. -->
+    <section id="dashboard" aria-label="Leituras dos sensores do controle">
+      <h2>Sensores do controle</h2>
+      <span class="estado-leituras" id="estado-leituras" data-estado="simulado">Dados simulados</span>
+
+      <div class="cartoes">
+        <div class="cartao">
+          <span class="rotulo">X</span>
+          <span class="valor" id="sensor-x">0,37 <span class="unidade">m/s²</span></span>
+        </div>
+        <div class="cartao">
+          <span class="rotulo">Y</span>
+          <span class="valor" id="sensor-y">−0,13 <span class="unidade">m/s²</span></span>
+        </div>
+        <div class="cartao">
+          <span class="rotulo">Z</span>
+          <span class="valor" id="sensor-z">8,08 <span class="unidade">m/s²</span></span>
+        </div>
+
+        <div class="cartao cartao-medio">
+          <span class="rotulo">Direção reconhecida</span>
+          <span class="valor" id="sensor-direcao">Direita</span>
+        </div>
+        <div class="cartao">
+          <span class="rotulo">Distância</span>
+          <span class="valor" id="sensor-distancia">18 <span class="unidade">cm</span></span>
+        </div>
+
+        <div class="cartao cartao-largo">
+          <span class="rotulo">Estado da base</span>
+          <span class="valor" id="sensor-base">Na base</span>
+        </div>
+      </div>
+
+      <div class="grafico">
+        <div id="grafico-sensor">Espaço reservado para o gráfico de aceleração</div>
+      </div>
+    </section>
+</body>
+
+</html>

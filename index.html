@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Voo no Cânion</title>
+<link rel="stylesheet" href="dashboard.css">
 <style>
   * {
     box-sizing: border-box
@@ -28,7 +29,19 @@
     text-transform: uppercase
   }
 
-  canvas {
+  .painel-de-voo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .jogo {
+    flex: 1 1 550px;
+    min-width: 0;
+  }
+
+  #tela-jogo {
     display: block;
     width: 100%;
     image-rendering: pixelated;
@@ -61,19 +74,60 @@
 </style>
 <main>
   <h1>Voo no Cânion</h1>
-  <canvas width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
-  <label for="modo">Modo</label>
-  <select id="modo">
-    <option value="escolta">Escolta</option>
-    <option value="arcade">Arcade</option>
-  </select>
-  <section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button
-      id="start">Jogar / Reiniciar</button></section>
-  <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
-  <p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
+  <div class="painel-de-voo">
+    <div class="jogo">
+      <canvas id="tela-jogo" width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
+      <label for="modo">Modo</label>
+      <select id="modo">
+        <option value="escolta">Escolta</option>
+        <option value="arcade">Arcade</option>
+      </select>
+      <section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button
+          id="start">Jogar / Reiniciar</button></section>
+      <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
+      <p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
+    </div>
+    <section id="dashboard" aria-label="Leituras dos sensores do controle">
+      <h2>Sensores do controle</h2>
+      <span class="estado-leituras" id="estado-leituras" data-estado="aguardando">Aguardando leituras</span>
+
+      <div class="cartoes">
+        <div class="cartao">
+          <span class="rotulo">X</span>
+          <span class="valor" id="sensor-x">—</span>
+        </div>
+        <div class="cartao">
+          <span class="rotulo">Y</span>
+          <span class="valor" id="sensor-y">—</span>
+        </div>
+        <div class="cartao">
+          <span class="rotulo">Z</span>
+          <span class="valor" id="sensor-z">—</span>
+        </div>
+
+        <div class="cartao cartao-medio">
+          <span class="rotulo">Direção reconhecida</span>
+          <span class="valor" id="sensor-direcao">—</span>
+        </div>
+        <div class="cartao">
+          <span class="rotulo">Distância</span>
+          <span class="valor" id="sensor-distancia">—</span>
+        </div>
+
+        <div class="cartao cartao-largo">
+          <span class="rotulo">Estado da base</span>
+          <span class="valor" id="sensor-base">—</span>
+        </div>
+      </div>
+
+      <div class="grafico">
+        <div id="grafico-sensor">Espaço reservado para o gráfico de aceleração</div>
+      </div>
+    </section>
+  </div>
 </main>
 <script>
-  const canvas = document.querySelector('canvas');
+  const canvas = document.querySelector('#tela-jogo');
   const ctx = canvas.getContext('2d');
   const usb = document.querySelector('#usb');
   const zero = document.querySelector('#zero');
@@ -120,17 +174,56 @@
   addEventListener('keyup', event => keys.delete(event.code));
   addEventListener('blur', () => keys.clear());
 
-  function receive(line) {
-    if (line.trim() === 'DISPARO') shoot();
-    const axes = line.match(/X:\s*(-?[\d.]+)\s+Y:\s*(-?[\d.]+)/);
-    if (!axes) return;
-    sample = { x: Number(axes[1]), y: Number(axes[2]) };
+
+  const painel = document.querySelector('#dashboard');
+  const indicador = document.querySelector('#estado-leituras');
+  const numero = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let ultimaOrigem;
+
+  function estadoPainel(texto, estado) {
+    indicador.textContent = texto;
+    indicador.dataset.estado = estado;
+  }
+
+  function registrarLeitura(leitura, origem) {
+    sample = leitura;
     lastSample = performance.now();
     if (!center) {
       center = sample;
       zero.disabled = false;
       status.textContent = 'Controle conectado · Centro registrado';
     }
+    ultimaOrigem = origem;
+    const dx = axis(sample.y - center.y);
+    const dy = axis(sample.x - center.x);
+    const direcao = [dx < 0 ? 'Esquerda' : dx > 0 ? 'Direita' : '',
+    dy < 0 ? 'Frente' : dy > 0 ? 'Trás' : ''].filter(Boolean).join(' / ') || 'Centro';
+    for (const eixo of ['x', 'y', 'z']) {
+      painel.querySelector('#sensor-' + eixo).textContent = numero.format(sample[eixo]) + ' m/s²';
+    }
+    painel.querySelector('#sensor-direcao').textContent = direcao;
+    painel.querySelector('#sensor-distancia').textContent = 'Sem leitura';
+    painel.querySelector('#sensor-base').textContent = 'Sem leitura';
+    estadoPainel('Dados reais · ' + origem, 'ativo');
+    window.dispatchEvent(new CustomEvent('voo:leitura', {
+      detail: {
+        tempoMs: lastSample, x: sample.x, y: sample.y, z: sample.z,
+        centro: { x: center.x, y: center.y }, distanciaCm: null, naBase: null, direcao, origem
+      }
+    }));
+  }
+
+  function limparControle() {
+    sample = center = undefined;
+    zero.disabled = true;
+  }
+
+  function receive(line) {
+    if (line.trim() === 'DISPARO') shoot();
+    const axes = line.match(/X:\s*(-?[\d.]+)\s+Y:\s*(-?[\d.]+)\s+Z:\s*(-?[\d.]+)/);
+    if (!axes) return;
+    const [x, y, z] = axes.slice(1).map(Number);
+    if ([x, y, z].every(Number.isFinite)) registrarLeitura({ x, y, z }, 'USB');
   }
 
   zero.onclick = () => {
@@ -180,11 +273,12 @@
       reader?.releaseLock();
       writer?.releaseLock();
       if (port) await port.close().catch(() => { });
-      port = writer = sample = center = undefined;
-      zero.disabled = true;
-      usb.disabled = false;
+      port = writer = undefined;
+      limparControle();
+      usb.disabled = wifi.disabled = false;
     }
   };
+
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const axis = value => Math.sign(value) * clamp((Math.abs(value) - 0.55) / 3.8, 0, 1);
@@ -403,6 +497,11 @@
     const dt = Math.min(.035, (now - lastFrame) / 1000);
     lastFrame = now;
     if (phase === 'playing') update(dt, now);
+    if (ultimaOrigem && now - lastSample >= 1000) {
+      ultimaOrigem = undefined;
+      estadoPainel('Sem leituras do sensor', 'sem-sensor');
+      painel.querySelector('#sensor-direcao').textContent = '—';
+    }
     draw(now);
     requestAnimationFrame(frame);
   }

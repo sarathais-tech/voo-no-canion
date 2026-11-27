@@ -21,7 +21,7 @@ Exemplo de `detail`:
   centro: { x: 0.37, y: -0.13 },
   direcao: 'Direita',
   distanciaCm: null, naBase: null,
-  origem: 'USB' // ou 'Wi-Fi'
+  origem: 'USB'
 }
 ```
 
@@ -30,6 +30,3 @@ O tempo é monotônico, em milissegundos desde a abertura da página. Os eixos e
 ## Teste no controle físico
 
 - USB: com o firmware USB, abra `index.html` no Chrome ou Edge, feche o Monitor Serial e use **Conectar por USB**. Confirme X/Y/Z, calibração e disparo.
-- Wi-Fi: grave [controle_voo_wifi.ino](../firmware/controle_voo_wifi/controle_voo_wifi.ino) no ESP32-S3 com Adafruit MPU6050. A montagem usa SDA 4, SCL 5 e botão no GPIO 6 para GND. Mantenha a placa alimentada por USB durante o primeiro teste.
-- Conecte o notebook a `VooNoCanion-Teste` com a senha `canion123`. Abra `http://192.168.4.1/sensor` para confirmar as leituras e o contador. Abra o `index.html` local no Chrome ou Edge e use **Conectar por Wi-Fi**. Se o navegador pedir permissão para rede local, permita o acesso para este teste.
-- Calibre com o controle parado. Inicie uma partida, incline e aperte o botão. Desligue o controle e confira se o avião deixa de receber comandos físicos e o painel indica a falta de leituras.

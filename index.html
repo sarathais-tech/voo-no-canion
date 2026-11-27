@@ -29,8 +29,17 @@
     text-transform: uppercase
   }
 
-  .painel-de-voo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
-  .jogo { flex: 1 1 550px; min-width: 0; }
+  .painel-de-voo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .jogo {
+    flex: 1 1 550px;
+    min-width: 0;
+  }
 
   #tela-jogo {
     display: block;
@@ -66,19 +75,19 @@
 <main>
   <h1>Voo no Cânion</h1>
   <div class="painel-de-voo">
-  <div class="jogo">
-  <canvas id="tela-jogo" width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
-  <label for="modo">Modo</label>
-  <select id="modo">
-    <option value="escolta">Escolta</option>
-    <option value="arcade">Arcade</option>
-  </select>
-  <section><button id="usb">Conectar por USB</button><button id="wifi">Conectar por Wi-Fi</button><button id="zero" disabled>Calibrar centro</button><button
-      id="start">Jogar / Reiniciar</button></section>
-  <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
-  <p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
-  </div>
-  <section id="dashboard" aria-label="Leituras dos sensores do controle">
+    <div class="jogo">
+      <canvas id="tela-jogo" width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
+      <label for="modo">Modo</label>
+      <select id="modo">
+        <option value="escolta">Escolta</option>
+        <option value="arcade">Arcade</option>
+      </select>
+      <section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button
+          id="start">Jogar / Reiniciar</button></section>
+      <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
+      <p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
+    </div>
+    <section id="dashboard" aria-label="Leituras dos sensores do controle">
       <h2>Sensores do controle</h2>
       <span class="estado-leituras" id="estado-leituras" data-estado="aguardando">Aguardando leituras</span>
 
@@ -165,7 +174,7 @@
   addEventListener('keyup', event => keys.delete(event.code));
   addEventListener('blur', () => keys.clear());
 
-  const wifi = document.querySelector('#wifi');
+
   const painel = document.querySelector('#dashboard');
   const indicador = document.querySelector('#estado-leituras');
   const numero = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -188,7 +197,7 @@
     const dx = axis(sample.y - center.y);
     const dy = axis(sample.x - center.x);
     const direcao = [dx < 0 ? 'Esquerda' : dx > 0 ? 'Direita' : '',
-      dy < 0 ? 'Frente' : dy > 0 ? 'Trás' : ''].filter(Boolean).join(' / ') || 'Centro';
+    dy < 0 ? 'Frente' : dy > 0 ? 'Trás' : ''].filter(Boolean).join(' / ') || 'Centro';
     for (const eixo of ['x', 'y', 'z']) {
       painel.querySelector('#sensor-' + eixo).textContent = numero.format(sample[eixo]) + ' m/s²';
     }
@@ -196,10 +205,12 @@
     painel.querySelector('#sensor-distancia').textContent = 'Sem leitura';
     painel.querySelector('#sensor-base').textContent = 'Sem leitura';
     estadoPainel('Dados reais · ' + origem, 'ativo');
-    window.dispatchEvent(new CustomEvent('voo:leitura', { detail: {
-      tempoMs: lastSample, x: sample.x, y: sample.y, z: sample.z,
-      centro: { x: center.x, y: center.y }, distanciaCm: null, naBase: null, direcao, origem
-    } }));
+    window.dispatchEvent(new CustomEvent('voo:leitura', {
+      detail: {
+        tempoMs: lastSample, x: sample.x, y: sample.y, z: sample.z,
+        centro: { x: center.x, y: center.y }, distanciaCm: null, naBase: null, direcao, origem
+      }
+    }));
   }
 
   function limparControle() {
@@ -227,7 +238,7 @@
       status.textContent = 'Abra o arquivo baixado diretamente no Chrome ou Edge.';
       return;
     }
-    usb.disabled = wifi.disabled = true;
+    usb.disabled = true;
     let reader;
     try {
       port = await navigator.serial.requestPort();
@@ -268,34 +279,6 @@
     }
   };
 
-  wifi.onclick = async () => {
-    usb.disabled = wifi.disabled = true;
-    let ultimoDisparo;
-    status.textContent = 'Buscando o controle na rede VooNoCanion-Teste…';
-    try {
-      for (;;) {
-        const resposta = await fetch('http://192.168.4.1/sensor', {
-          cache: 'no-store', signal: AbortSignal.timeout(1000)
-        });
-        if (!resposta.ok) throw new Error('Leitura indisponível');
-        const { x, y, z, disparos } = await resposta.json();
-        if (![x, y, z].every(Number.isFinite) || !Number.isSafeInteger(disparos) || disparos < 0) {
-          throw new Error('Leitura inválida');
-        }
-        registrarLeitura({ x, y, z }, 'Wi-Fi');
-        if (ultimoDisparo !== undefined && disparos > ultimoDisparo) {
-          for (let i = 0; i < Math.min(disparos - ultimoDisparo, 5); i++) shoot();
-        }
-        ultimoDisparo = disparos;
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-    } catch {
-      status.textContent = 'Wi-Fi indisponível. Confira a rede do ESP32 e tente novamente.';
-    } finally {
-      limparControle();
-      usb.disabled = wifi.disabled = false;
-    }
-  };
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const axis = value => Math.sign(value) * clamp((Math.abs(value) - 0.55) / 3.8, 0, 1);

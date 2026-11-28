@@ -17,7 +17,7 @@
   }
 
   main {
-    max-width: 920px;
+    max-width: 1200px;
     margin: 5vh auto;
     padding: 0 16px
   }
@@ -37,7 +37,7 @@
   }
 
   .jogo {
-    flex: 1 1 550px;
+    flex: 1 1 520px;
     min-width: 0;
   }
 
@@ -48,7 +48,7 @@
     border: 3px solid #9c5149
   }
 
-  section {
+  .jogo section {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
@@ -151,10 +151,27 @@
   reset();
   canvas.tabIndex = -1;
 
+  // Telemetria da partida para o dashboard (Tarefa 2). Só publica o que já
+  // aconteceu no jogo; não altera a lógica da partida. Contrato em
+  // docs/integracao-dashboard.md.
+  let proximoQuadro = 0;
+  function publicarPartida(tipo, extra = {}) {
+    window.dispatchEvent(new CustomEvent('voo:partida', {
+      detail: {
+        tipo, tempoMs: performance.now(), modo, fase: phase, tempoJogoS: elapsed,
+        pontos: hits * 100, acertos: hits, disparos: fired, vidas: Math.max(0, armor),
+        resgate: modo === 'escolta' ? Math.max(0, vidasResgate) : null,
+        aviao: { x: player.x, y: player.y }, ...extra
+      }
+    }));
+  }
+
   document.querySelector('#start').onclick = () => {
     modo = document.querySelector('#modo').value;
     reset();
     phase = 'playing';
+    proximoQuadro = 0;
+    publicarPartida('inicio');
     canvas.focus();
   };
 
@@ -162,6 +179,7 @@
     if (phase !== 'playing') return;
     shots.push({ x: player.x, y: player.y - 10 });
     fired++;
+    publicarPartida('disparo');
   }
 
   addEventListener('keydown', event => {
@@ -275,7 +293,7 @@
       if (port) await port.close().catch(() => { });
       port = writer = undefined;
       limparControle();
-      usb.disabled = wifi.disabled = false;
+      usb.disabled = false;
     }
   };
 
@@ -299,7 +317,7 @@
     for (const shot of shots) {
       shot.y -= 155 * dt;
       const hit = drones.find(drone => !drone.dead && Math.abs(drone.x - shot.x) < 9 && Math.abs(drone.y - shot.y) < 8);
-      if (hit) { hit.dead = shot.dead = true; hits++; }
+      if (hit) { hit.dead = shot.dead = true; hits++; publicarPartida('acerto'); }
     }
     shots = shots.filter(shot => !shot.dead && shot.y > 14);
     for (const drone of drones) {
@@ -314,6 +332,7 @@
       if (!drone.dead && bateuNoResgate) {
         drone.dead = true;
         vidasResgate--;
+        publicarPartida('resgate');
       }
 
       const bateuNoAviao =
@@ -323,12 +342,21 @@
       if (!drone.dead && bateuNoAviao) {
         drone.dead = true;
         armor--;
+        publicarPartida('dano');
       }
     }
 
     drones = drones.filter(drone => !drone.dead && drone.y < canvas.height + 12);
     if (armor <= 0 || vidasResgate <= 0 || elapsed >= 45) {
       phase = 'done';
+      publicarPartida('fim', {
+        resultado: armor <= 0 ? 'Fim de jogo'
+          : vidasResgate <= 0 ? 'Resgate perdido'
+            : modo === 'escolta' ? 'Escolta concluída' : 'Tempo esgotado'
+      });
+    } else if (elapsed >= proximoQuadro) {
+      proximoQuadro = elapsed + 0.25;
+      publicarPartida('quadro');
     }
   }
 
@@ -507,5 +535,7 @@
   }
   requestAnimationFrame(frame);
 </script>
+<script src="dashboard.js"></script>
+<script src="dashboard-partida.js"></script>
 
 </html>

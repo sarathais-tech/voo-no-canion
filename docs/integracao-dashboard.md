@@ -30,3 +30,25 @@ O tempo é monotônico, em milissegundos desde a abertura da página. Os eixos e
 ## Teste no controle físico
 
 - USB: com o firmware USB, abra `index.html` no Chrome ou Edge, feche o Monitor Serial e use **Conectar por USB**. Confirme X/Y/Z, calibração e disparo.
+## Eventos da partida (dashboard)
+
+Além das leituras, o jogo publica o que acontece na partida para o painel mostrar ao vivo e guardar o resumo da última partida (`dashboard-partida.js`). O jogo só publica; a lógica da partida não muda.
+
+```js
+window.addEventListener('voo:partida', ({ detail }) => { /* ... */ });
+```
+
+Exemplo de `detail`:
+
+```js
+{
+  tipo: 'acerto',          // 'inicio' | 'quadro' (a cada 0,25 s) | 'disparo' | 'acerto' | 'dano' | 'resgate' | 'fim'
+  tempoMs: 5321.4,         // mesmo relógio de voo:leitura (performance.now())
+  modo: 'escolta', fase: 'playing', tempoJogoS: 4.8,
+  pontos: 200, acertos: 2, disparos: 9, vidas: 3, resgate: 2,   // resgate é null no Arcade
+  aviao: { x: 171, y: 148 },
+  resultado: 'Escolta concluída'                                  // só no 'fim'
+}
+```
+
+Para testar sem hardware, abra `dashboard.html` e use **Simular partida** ou **Rodar testes de aceitação** (`dashboard.html?testes`).

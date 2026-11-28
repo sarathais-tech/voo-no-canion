@@ -16,10 +16,93 @@
       font: 16px monospace;
       color: #ffdfae;
     }
+
+    .previa {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    #modo-teste {
+      flex: 1 1 280px;
+      max-width: 420px;
+      border: 3px dashed #9c5149;
+      padding: 14px;
+      background: #1b1121;
+    }
+
+    #modo-teste h2 {
+      margin: 0 0 4px;
+      font-size: 16px;
+      color: #ed4e8c;
+      text-transform: uppercase;
+    }
+
+    #modo-teste p {
+      margin: 0 0 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #c9a6d6;
+    }
+
+    #modo-teste .botoes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    #modo-teste button {
+      background: #342340;
+      color: #fff0cf;
+      border: 2px solid #c28466;
+      padding: 8px;
+      font: 13px monospace;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    #modo-teste button:hover,
+    #modo-teste button:focus-visible {
+      border-color: #5ef5df;
+      outline: none;
+    }
+
+    #modo-teste .principal {
+      grid-column: span 2;
+      border-color: #5ef5df;
+      color: #5ef5df;
+    }
+
+    #teste-aviso {
+      min-height: 3em;
+      margin: 12px 0 0;
+      color: #ffdfae;
+    }
+
+    #modo-teste h3 {
+      margin: 14px 0 6px;
+      font-size: 13px;
+      color: #ffdfae;
+    }
+
+    #teste-resumo[data-ok="true"] { color: #5ef5df; }
+    #teste-resumo[data-ok="false"] { color: #ff6fae; }
+
+    #teste-resultados {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    #teste-resultados .passou { color: #5ef5df; }
+    #teste-resultados .falhou { color: #ff6fae; }
   </style>
 </head>
 
 <body>
+  <div class="previa">
     <!-- Seção do painel. Esta é a parte que a Sara inclui no index.html. -->
     <section id="dashboard" aria-label="Leituras dos sensores do controle">
       <h2>Sensores do controle</h2>
@@ -58,6 +141,29 @@
         <div id="grafico-sensor">Espaço reservado para o gráfico de aceleração</div>
       </div>
     </section>
+
+    <!-- Modo de teste: só existe na prévia. Todos os dados são simulados. -->
+    <aside id="modo-teste" aria-label="Modo de teste com dados simulados">
+      <h2>Modo de teste</h2>
+      <p>Dados simulados, sem hardware. Use a sequência do guia da Tarefa 2 ou a pilotagem contínua.</p>
+      <div class="botoes">
+        <button id="teste-sequencia" class="principal">▶ Reproduzir sequência de teste</button>
+        <button id="teste-12000">Enviar 12000 ms</button>
+        <button id="teste-continuo">Pilotagem contínua</button>
+        <button id="teste-partida" class="principal">✈ Simular partida (20 s)</button>
+        <button id="teste-parar">■ Parar envio</button>
+        <button id="teste-limpar">Limpar painel</button>
+        <button id="teste-aceitacao" class="principal">✓ Rodar testes de aceitação</button>
+      </div>
+      <p id="teste-aviso" role="status">Escolha um teste. Sem envio, o painel fica em “Aguardando leituras”.</p>
+      <h3>Resultados <span id="teste-resumo"></span></h3>
+      <ol id="teste-resultados"></ol>
+    </aside>
+  </div>
+
+  <script src="dashboard.js"></script>
+  <script src="dashboard-partida.js"></script>
+  <script src="dashboard-teste.js"></script>
 </body>
 
 </html>

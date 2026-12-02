@@ -48,6 +48,27 @@
     border: 3px solid #9c5149
   }
 
+  .jogo:fullscreen {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
+    align-items: center;
+    background: #201326;
+  }
+
+  .jogo:fullscreen #tela-jogo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border: 0;
+  }
+
+  .jogo:fullscreen > :not(canvas, section),
+  .jogo:fullscreen #usb,
+  .jogo:fullscreen #zero {
+    display: none;
+  }
+
   .jogo section {
     display: flex;
     flex-wrap: wrap;
@@ -75,7 +96,7 @@
 <main>
   <h1>Voo no Cânion</h1>
   <div class="painel-de-voo">
-    <div class="jogo">
+    <div class="jogo" id="area-jogo">
       <canvas id="tela-jogo" width="320" height="180" aria-label="Jogo de escolta aérea"></canvas>
       <label for="modo">Modo</label>
       <select id="modo">
@@ -83,7 +104,7 @@
         <option value="arcade">Arcade</option>
       </select>
       <section><button id="usb">Conectar por USB</button><button id="zero" disabled>Calibrar centro</button><button
-          id="start">Jogar / Reiniciar</button></section>
+          id="start">Jogar / Reiniciar</button><button id="tela-cheia" type="button">Tela cheia</button></section>
       <p id="status" role="status">Setas para pilotar · Espaço para disparar</p>
       <p>Para usar o controle, feche o Monitor Serial e conecte o ESP32. Deixe o controle deitado ao calibrar.</p>
     </div>
@@ -132,7 +153,57 @@
   const usb = document.querySelector('#usb');
   const zero = document.querySelector('#zero');
   const status = document.querySelector('#status');
+  const areaJogo = document.querySelector('#area-jogo');
+  const telaCheia = document.querySelector('#tela-cheia');
   const keys = new Set();
+  let audio;
+
+  async function prepararAudio() {
+    try {
+      audio ??= new AudioContext();
+      if (audio.state !== 'running') await audio.resume();
+    } catch {
+      // A partida também funciona quando o navegador bloqueia o áudio.
+    }
+  }
+
+  function tocarDisparo() {
+    if (audio?.state !== 'running') return;
+    const agora = audio.currentTime;
+    const fim = agora + 0.11;
+    const tom = audio.createOscillator();
+    const volume = audio.createGain();
+    tom.type = 'triangle';
+    tom.frequency.setValueAtTime(820, agora);
+    tom.frequency.exponentialRampToValueAtTime(160, fim);
+    volume.gain.setValueAtTime(0.0001, agora);
+    volume.gain.exponentialRampToValueAtTime(0.16, agora + 0.005);
+    volume.gain.exponentialRampToValueAtTime(0.0001, fim);
+    tom.connect(volume);
+    volume.connect(audio.destination);
+    tom.onended = () => {
+      tom.disconnect();
+      volume.disconnect();
+    };
+    tom.start(agora);
+    tom.stop(fim);
+  }
+
+  telaCheia.disabled = !document.fullscreenEnabled || !areaJogo.requestFullscreen;
+  telaCheia.onclick = async () => {
+    try {
+      if (document.fullscreenElement === areaJogo) await document.exitFullscreen();
+      else await areaJogo.requestFullscreen();
+    } catch {
+      status.textContent = 'Não foi possível abrir a tela cheia. No computador, tente F11.';
+    }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    const ativa = document.fullscreenElement === areaJogo;
+    telaCheia.textContent = ativa ? 'Sair da tela cheia' : 'Tela cheia';
+    keys.clear();
+    if (ativa || phase === 'playing') canvas.focus();
+  });
   let port, writer, timer, sample, center, lastSample = 0;
   let player, shots, drones, elapsed, hits, fired, spawn, armor, phase = 'ready';
   let lastFrame = performance.now();
@@ -167,6 +238,7 @@
   }
 
   document.querySelector('#start').onclick = () => {
+    void prepararAudio();
     modo = document.querySelector('#modo').value;
     reset();
     phase = 'playing';
@@ -179,6 +251,7 @@
     if (phase !== 'playing') return;
     shots.push({ x: player.x, y: player.y - 10 });
     fired++;
+    tocarDisparo();
     publicarPartida('disparo');
   }
 

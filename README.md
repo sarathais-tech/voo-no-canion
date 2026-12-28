@@ -34,7 +34,7 @@ O painel em desenvolvimento vai mostrar as leituras dos sensores ao lado do jogo
 | --- | --- | --- |
 | Visual do dashboard em HTML e CSS | [Guia do visual](docs/tarefas/dashboard-visual.md) | [Tarefa 1](https://github.com/sarathais-tech/voo-no-canion/issues/1) · Victor |
 | Gráfico e indicadores em JavaScript | [Guia do gráfico](docs/tarefas/dashboard-grafico.md) | [Tarefa 2](https://github.com/sarathais-tech/voo-no-canion/issues/2) · Gabriel Diogo |
-| Testes e roteiro de demonstração | [Guia de testes](docs/tarefas/testes-demonstracao.md) | [Tarefa 3](https://github.com/sarathais-tech/voo-no-canion/issues/3) · Gabriel Penha |
+| Testes e roteiro de demonstração | [Guia de testes](docs/tarefas/testes-demonstracao.md) | [Tarefa 3](https://github.com/sarathais-tech/voo-no-canion/issues/3) · Sara Thais |
 | Exportação de leituras em CSV | [Guia do CSV](docs/tarefas/exportar-csv.md) | Opção extra |
 
 Sara cuida da montagem do controle, do jogo e da integração. As tarefas do painel e a exportação podem começar com dados simulados. Os testes iniciais do jogo podem ser feitos pelo teclado.
